@@ -59,6 +59,13 @@
     }
     .stat b { display: block; font-size: 17px; margin-top: 3px; }
     .stat span { color: var(--muted); font-size: 12px; }
+    .stat.clickable { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+    .stat.clickable:active { transform: scale(.97); }
+    .stat.clickable:hover { box-shadow: 0 6px 18px rgba(15,23,42,.1); }
+    .debt-row { display: flex; align-items: center; gap: 12px; }
+    .debt-info { flex: 1; min-width: 0; }
+    .debt-amount { color: var(--red); font-weight: 800; white-space: nowrap; }
+    .debt-charge { width: 82px; flex: 0 0 82px; padding: 11px 8px; }
     .search {
       width: 100%;
       border: 1px solid var(--line);
@@ -287,7 +294,7 @@
     <div class="stats">
       <div class="stat"><span>会员数</span><b id="memberCount">0</b></div>
       <div class="stat"><span>总余额</span><b id="totalBalance">¥0</b></div>
-      <div class="stat"><span>欠款人数</span><b id="debtCount">0</b></div>
+      <div class="stat clickable" id="debtStat" role="button" tabindex="0" aria-label="查看欠款会员"><span>欠款人数</span><b id="debtCount">0</b></div>
     </div>
     <input id="searchInput" class="search" placeholder="搜索姓名、电话、车牌" />
   </header>
@@ -325,6 +332,17 @@
           <button onclick="saveMember()">保存会员</button>
         </div>
       </div>
+    </section>
+
+    <section id="debtView" class="view">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <h2 style="margin:0;font-size:19px;">欠款会员</h2>
+          <button class="gray" style="padding:9px 12px;" onclick="switchView('members')">返回</button>
+        </div>
+        <div class="hint">点击右侧“充值”可直接给欠款会员充值。</div>
+      </div>
+      <div id="debtList"></div>
     </section>
 
     <section id="recordsView" class="view">
@@ -484,8 +502,38 @@
         b.classList.toggle('active', b.dataset.view === view);
       });
       if (view === 'members') renderMembers();
+      if (view === 'debt') renderDebtMembers();
       if (view === 'records') renderRecords();
       window.scrollTo(0, 0);
+    }
+
+    function renderDebtMembers() {
+      const box = document.getElementById('debtList');
+      const debtors = members.filter(m => Number(m.balance || 0) < 0);
+
+      if (!debtors.length) {
+        box.innerHTML = `<div class="card empty">当前没有欠款会员</div>`;
+        return;
+      }
+
+      box.innerHTML = debtors.map(m => {
+        const debt = Math.abs(Number(m.balance || 0));
+        return `
+          <div class="card">
+            <div class="debt-row">
+              <div class="debt-info">
+                <div class="name">${escapeHtml(m.name || '未填写姓名')}</div>
+                <div class="meta">
+                  电话：${escapeHtml(m.phone || '未填写')}<br/>
+                  车牌：${escapeHtml(m.plate || '未填写')}
+                </div>
+              </div>
+              <div class="debt-amount">欠 ${money(debt)}</div>
+              <button class="charge debt-charge" onclick="event.stopPropagation();openAction('charge','${m.id}')">充值</button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function renderStats() {
@@ -846,6 +894,13 @@
     }
 
     document.getElementById('searchInput').addEventListener('input', renderMembers);
+    document.getElementById('debtStat').addEventListener('click', () => switchView('debt'));
+    document.getElementById('debtStat').addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        switchView('debt');
+      }
+    });
     document.addEventListener('click', e => {
       if (!e.target.closest('.swipe-wrap')) closeAllSwipes();
     });
