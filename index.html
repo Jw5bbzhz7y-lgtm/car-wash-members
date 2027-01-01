@@ -232,9 +232,56 @@
     }
     .toast.show { opacity: 1; }
     .hint { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 10px; }
+    .splash {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: linear-gradient(135deg, #f59e0b 0%, #f97316 55%, #ef4444 100%);
+      color: #fff;
+      transition: opacity .35s ease, visibility .35s ease;
+    }
+    .splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo {
+      width: 88px;
+      height: 88px;
+      border-radius: 24px;
+      background: rgba(255,255,255,.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 16px 36px rgba(124,45,18,.28);
+      animation: splashPop .65s cubic-bezier(.2,1.4,.4,1) both;
+    }
+    .splash-logo svg { width: 56px; height: 56px; }
+    .splash-title { font-size: 24px; font-weight: 900; letter-spacing: .5px; animation: splashFade .55s .12s ease both; }
+    .splash-sub { font-size: 13px; opacity: .86; animation: splashFade .55s .22s ease both; }
+    @keyframes splashPop { from { transform: scale(.72); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @keyframes splashFade { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .splash-logo, .splash-title, .splash-sub { animation: none; }
+      .splash { transition: none; }
+    }
   </style>
 </head>
 <body>
+  <div class="splash" id="splash">
+    <div class="splash-logo">
+      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M12 37l4.2-10.2A5 5 0 0 1 20.8 24h22.4a5 5 0 0 1 4.6 2.8L52 37v10a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3H19v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V37z" fill="#fff"/>
+        <path d="M19 36h26" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="20" cy="47" r="4" fill="#1f2937"/>
+        <circle cx="44" cy="47" r="4" fill="#1f2937"/>
+        <path d="M49 15c0 3.3-2.7 6-6 6s-6-2.7-6-6c0-2.4 2.1-4.7 6-8 3.9 3.3 6 5.6 6 8z" fill="#60a5fa"/>
+      </svg>
+    </div>
+    <div class="splash-title">洗车会员管理</div>
+    <div class="splash-sub">正在打开会员数据</div>
+  </div>
   <header>
     <h1>洗车会员管理</h1>
     <div class="stats">
@@ -845,6 +892,13 @@
     };
 
     renderMembers();
+
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const splash = document.getElementById('splash');
+        if (splash) splash.classList.add('hide');
+      }, 750);
+    });
   </script>
 </body>
 </html>
