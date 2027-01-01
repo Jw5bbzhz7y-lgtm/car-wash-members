@@ -396,6 +396,7 @@
               <button class="deduct" onclick="openAction('deduct','${m.id}')">扣款</button>
               <button class="gray" onclick="openEdit('${m.id}')">编辑</button>
               <button class="gray" onclick="openMemberRecords('${m.id}')">流水</button>
+              <button class="danger" onclick="deleteMember('${m.id}')">删除</button>
             </div>
           </div>
         `;
@@ -568,6 +569,24 @@
     function openMemberRecords(id) {
       recordFilterMemberId = id;
       switchView('records');
+    }
+
+    function deleteMember(id) {
+      const m = members.find(x => x.id === id);
+      if (!m) return;
+      const name = m.name || '未填写姓名';
+      const count = records.filter(r => r.memberId === id).length;
+      const message = `确定删除「${name}」吗？\n\n该会员的资料和 ${count} 条流水都会一起删除，且无法恢复。`;
+      if (!confirm(message)) return;
+
+      members = members.filter(x => x.id !== id);
+      records = records.filter(r => r.memberId !== id);
+      saveMembers();
+      saveRecords();
+
+      if (recordFilterMemberId === id) recordFilterMemberId = null;
+      renderMembers();
+      toast('会员及流水已删除');
     }
 
     function exportCsv() {
