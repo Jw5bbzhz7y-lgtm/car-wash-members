@@ -96,6 +96,30 @@
     .balance.positive { color: var(--green); }
     .balance small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
     .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+    .swipe-wrap { position: relative; overflow: hidden; border-radius: var(--radius); margin-bottom: 14px; }
+    .swipe-delete {
+      position: absolute;
+      inset: 0 auto 0 100%;
+      width: 86px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--red);
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      border-radius: 0;
+      z-index: 1;
+    }
+    .swipe-card {
+      position: relative;
+      z-index: 2;
+      background: #fff;
+      border-radius: var(--radius);
+      transition: transform .22s ease;
+      touch-action: pan-y;
+    }
+    .swipe-card .card { margin-bottom: 0; }
     button {
       border: 0;
       border-radius: 12px;
@@ -376,31 +400,36 @@
         const balance = Number(m.balance || 0);
         const cls = balance < 0 ? 'negative' : 'positive';
         return `
-          <div class="card">
-            <div class="member">
-              <div class="member-main">
-                <div class="name">${escapeHtml(m.name || '未填写姓名')}</div>
-                <div class="meta">
-                  电话：${escapeHtml(m.phone || '未填写')}<br/>
-                  车牌：${escapeHtml(m.plate || '未填写')}<br/>
-                  建档：${escapeHtml(m.createdAt || '')}
+          <div class="swipe-wrap" data-member-id="${m.id}">
+            <button class="swipe-delete" onclick="deleteMember('${m.id}')">删除</button>
+            <div class="swipe-card">
+              <div class="card">
+                <div class="member">
+                  <div class="member-main">
+                    <div class="name">${escapeHtml(m.name || '未填写姓名')}</div>
+                    <div class="meta">
+                      电话：${escapeHtml(m.phone || '未填写')}<br/>
+                      车牌：${escapeHtml(m.plate || '未填写')}<br/>
+                      建档：${escapeHtml(m.createdAt || '')}
+                    </div>
+                  </div>
+                  <div class="balance ${cls}">
+                    ${money(balance)}
+                    <small>${balance < 0 ? '欠款' : '余额'}</small>
+                  </div>
+                </div>
+                <div class="actions">
+                  <button class="charge" onclick="openAction('charge','${m.id}')">充值</button>
+                  <button class="deduct" onclick="openAction('deduct','${m.id}')">扣款</button>
+                  <button class="gray" onclick="openEdit('${m.id}')">编辑</button>
+                  <button class="gray" onclick="openMemberRecords('${m.id}')">流水</button>
                 </div>
               </div>
-              <div class="balance ${cls}">
-                ${money(balance)}
-                <small>${balance < 0 ? '欠款' : '余额'}</small>
-              </div>
-            </div>
-            <div class="actions">
-              <button class="charge" onclick="openAction('charge','${m.id}')">充值</button>
-              <button class="deduct" onclick="openAction('deduct','${m.id}')">扣款</button>
-              <button class="gray" onclick="openEdit('${m.id}')">编辑</button>
-              <button class="gray" onclick="openMemberRecords('${m.id}')">流水</button>
-              <button class="danger" onclick="deleteMember('${m.id}')">删除</button>
             </div>
           </div>
         `;
       }).join('');
+      bindSwipeCards();
     }
 
     function getFilteredRecords() {
@@ -589,6 +618,64 @@
       toast('会员及流水已删除');
     }
 
+    function closeAllSwipes() {
+      document.querySelectorAll('.swipe-card').forEach(card => {
+        card.style.transform = 'translateX(0)';
+      });
+    }
+
+    function bindSwipeCards() {
+      document.querySelectorAll('.swipe-wrap').forEach(wrap => {
+        const card = wrap.querySelector('.swipe-card');
+        let startX = 0;
+        let startY = 0;
+        let currentX = 0;
+        let dragging = false;
+        let horizontal = false;
+
+        card.addEventListener('touchstart', e => {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          currentX = 0;
+          dragging = true;
+          horizontal = false;
+          card.style.transition = 'none';
+        }, { passive: true });
+
+        card.addEventListener('touchmove', e => {
+          if (!dragging) return;
+          const dx = e.touches[0].clientX - startX;
+          const dy = e.touches[0].clientY - startY;
+          if (!horizontal && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+            horizontal = true;
+            closeAllSwipes();
+          }
+          if (horizontal) {
+            currentX = Math.min(0, Math.max(-86, dx));
+            card.style.transform = `translateX(${currentX}px)`;
+          }
+        }, { passive: true });
+
+        card.addEventListener('touchend', () => {
+          if (!dragging) return;
+          dragging = false;
+          card.style.transition = '';
+          if (horizontal && currentX < -43) {
+            card.style.transform = 'translateX(-86px)';
+          } else {
+            card.style.transform = 'translateX(0)';
+          }
+        });
+
+        card.addEventListener('click', e => {
+          if (card.style.transform.includes('-86')) {
+            e.preventDefault();
+            card.style.transform = 'translateX(0)';
+          }
+        });
+      });
+    }
+
     function exportCsv() {
       const header = ['时间','姓名','电话','车牌','类型','金额','变动后余额','备注'];
       const rows = getFilteredRecords().map(r => {
@@ -613,6 +700,9 @@
     }
 
     document.getElementById('searchInput').addEventListener('input', renderMembers);
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.swipe-wrap')) closeAllSwipes();
+    });
     document.getElementById('confirmActionBtn').addEventListener('click', confirmAction);
     document.getElementById('actionModal').addEventListener('click', e => {
       if (e.target.id === 'actionModal') closeModal();
