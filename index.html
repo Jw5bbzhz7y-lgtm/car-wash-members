@@ -102,7 +102,7 @@
     .balance.negative { color: var(--red); }
     .balance.positive { color: var(--green); }
     .balance small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
-    .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+    .actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
     .swipe-wrap { position: relative; overflow: hidden; border-radius: var(--radius); margin-bottom: 14px; }
     .swipe-delete {
       position: absolute;
@@ -135,7 +135,7 @@
       .swipe-wrap { overflow: visible; }
       .swipe-delete { display: none; }
       .swipe-card { transition: none; }
-      .actions { grid-template-columns: repeat(5, 1fr); }
+      .actions { grid-template-columns: repeat(6, 1fr); }
       .desktop-delete { display: block; }
     }
     button {
@@ -343,10 +343,11 @@
           <h2 id="recordsTitle" style="margin:0;font-size:19px;">全部流水</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="gray" style="padding:9px 12px;" onclick="exportCsv()">导出 CSV</button>
-            <button class="danger" style="padding:9px 12px;" onclick="manualArchive()">手动归档</button>
+            <button class="danger" style="padding:9px 12px;" onclick="manualArchive()">全部归档</button>
+            <button id="archiveMemberBtn" class="gray" style="padding:9px 12px;display:none;" onclick="archiveMemberRecords(recordFilterMemberId)">归档此会员</button>
           </div>
         </div>
-        <div class="hint">充值、扣款、修改余额都会自动记录日期和时间。归档会先导出全部流水，再清空流水；会员资料、余额和欠款保留。</div>
+        <div class="hint">充值、扣款、修改余额都会自动记录日期和时间。全部归档会清空所有流水；单个会员归档只删除该会员流水。会员资料、余额和欠款保留。</div>
       </div>
       <div id="recordList"></div>
     </section>
@@ -506,6 +507,8 @@
       if (view === 'members') renderMembers();
       if (view === 'debt') renderDebtMembers();
       if (view === 'records') renderRecords();
+      const archiveMemberBtn = document.getElementById('archiveMemberBtn');
+      if (archiveMemberBtn) archiveMemberBtn.style.display = recordFilterMemberId ? 'inline-block' : 'none';
       window.scrollTo(0, 0);
     }
 
@@ -586,6 +589,7 @@
                   <button class="charge" onclick="event.stopPropagation();openAction('charge','${m.id}')">充值</button>
                   <button class="deduct" onclick="event.stopPropagation();openAction('deduct','${m.id}')">扣款</button>
                   <button class="gray" onclick="event.stopPropagation();openMemberRecords('${m.id}')">流水</button>
+                  <button class="gray" onclick="event.stopPropagation();archiveMemberRecords('${m.id}')">归档</button>
                   <button class="danger desktop-delete" onclick="event.stopPropagation();deleteMember('${m.id}')">删除</button>
                 </div>
               </div>
@@ -903,26 +907,39 @@
       downloadCsv(getFilteredRecords(), `洗车会员流水_${new Date().toISOString().slice(0,10)}.csv`);
     }
 
-    function archiveRecords(mode) {
-      if (!records.length) {
-        alert('当前没有流水可归档。');
+    function archiveRecords(mode, memberId = null) {
+      const targetRecords = memberId
+        ? records.filter(r => r.memberId === memberId)
+        : records;
+
+      if (!targetRecords.length) {
+        alert(memberId ? '该会员没有流水可归档。' : '当前没有流水可归档。');
         return false;
       }
 
       const now = new Date();
       const dateText = now.toISOString().slice(0, 10);
       const timeText = nowText();
-      const filename = `洗车会员流水归档_${dateText}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}.csv`;
-      const archivedCount = records.length;
+      const timePart = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+      const member = memberId ? members.find(m => m.id === memberId) : null;
+      const safeName = member ? String(member.name || '未填写姓名').replace(/[\\/:*?"<>|]/g, '_') : '全部';
+      const filename = `洗车会员流水归档_${safeName}_${dateText}_${timePart}.csv`;
+      const archivedCount = targetRecords.length;
       const previousRecords = records;
 
       try {
-        downloadCsv(records, filename);
-        records = [];
+        downloadCsv(targetRecords, filename);
+
+        if (memberId) {
+          records = records.filter(r => r.memberId !== memberId);
+        } else {
+          records = [];
+        }
+
         saveRecords();
-        recordFilterMemberId = null;
+        if (memberId && recordFilterMemberId === memberId) recordFilterMemberId = null;
         renderRecords();
-        toast(`已归档 ${archivedCount} 条流水`);
+        toast(memberId ? `已归档并删除该会员 ${archivedCount} 条流水` : `已归档 ${archivedCount} 条流水`);
         return true;
       } catch (error) {
         records = previousRecords;
@@ -939,12 +956,31 @@
 
       const confirmed = confirm(
         `确定手动归档全部流水吗？\n\n` +
-        `将先下载 CSV 备份，然后清空全部流水，包括每个会员的单独流水。\n` +
+        `将先下载 CSV 备份，然后清空全部流水。\n` +
         `会员资料、余额和欠款不会删除，之后可以继续记录新流水。\n\n` +
         `当前共有 ${records.length} 条流水。`
       );
       if (!confirmed) return;
       archiveRecords('manual');
+    }
+
+    function archiveMemberRecords(id) {
+      const member = members.find(m => m.id === id);
+      if (!member) return;
+
+      const count = records.filter(r => r.memberId === id).length;
+      if (!count) {
+        alert('该会员没有流水可归档。');
+        return;
+      }
+
+      const confirmed = confirm(
+        `确定归档「${member.name || '未填写姓名'}」的流水吗？\n\n` +
+        `将先下载该会员的 CSV 备份，然后只删除该会员的 ${count} 条流水。\n` +
+        `其他会员的流水不会删除，会员资料、余额和欠款也会保留。`
+      );
+      if (!confirmed) return;
+      archiveRecords('member', id);
     }
 
     document.getElementById('searchInput').addEventListener('input', renderMembers);
