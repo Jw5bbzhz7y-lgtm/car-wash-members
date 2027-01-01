@@ -347,11 +347,14 @@
 
     <section id="recordsView" class="view">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <h2 id="recordsTitle" style="margin:0;font-size:19px;">全部流水</h2>
-          <button class="gray" style="padding:9px 12px;" onclick="exportCsv()">导出 CSV</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="gray" style="padding:9px 12px;" onclick="exportCsv()">导出 CSV</button>
+            <button class="danger" style="padding:9px 12px;" onclick="manualArchive()">手动归档</button>
+          </div>
         </div>
-        <div class="hint">充值、扣款、修改余额都会自动记录日期和时间。</div>
+        <div class="hint">充值、扣款、修改余额都会自动记录日期和时间。归档会先导出全部流水，再清空流水；会员资料、余额和欠款保留。</div>
       </div>
       <div id="recordList"></div>
     </section>
@@ -424,7 +427,14 @@
     function checkStorageBeforeSave() {
       const used = getStorageBytes();
       if (used >= STORAGE_LIMIT * STORAGE_WARNING_RATIO) {
-        alert(storageWarningMessage());
+        const ok = confirm(
+          `当前本地数据约 ${formatBytes(used)}，已接近浏览器约 5 MB 的上限。\n\n` +
+          `点“确定”将自动归档：先导出全部流水，再清空流水；会员资料、余额和欠款保留。\n` +
+          `点“取消”则不执行归档。`
+        );
+        if (ok) {
+          return archiveRecords('auto');
+        }
         return false;
       }
       return true;
@@ -870,9 +880,9 @@
       });
     }
 
-    function exportCsv() {
+    function buildCsv(recordsToExport) {
       const header = ['时间','姓名','电话','车牌','类型','金额','变动后余额','备注'];
-      const rows = getFilteredRecords().map(r => {
+      const rows = recordsToExport.map(r => {
         const member = members.find(m => m.id === r.memberId);
         const after = member ? member.balance : '';
         return [
@@ -880,17 +890,69 @@
           r.signedAmount, after, r.note
         ];
       });
-      const csv = [header, ...rows].map(row => row.map(v => {
+      return [header, ...rows].map(row => row.map(v => {
         const s = String(v ?? '');
         return `"${s.replace(/"/g, '""')}"`;
       }).join(',')).join('\n');
+    }
+
+    function downloadCsv(recordsToExport, filename) {
+      const csv = buildCsv(recordsToExport);
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `洗车会员流水_${new Date().toISOString().slice(0,10)}.csv`;
+      a.download = filename;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportCsv() {
+      downloadCsv(getFilteredRecords(), `洗车会员流水_${new Date().toISOString().slice(0,10)}.csv`);
+    }
+
+    function archiveRecords(mode) {
+      if (!records.length) {
+        alert('当前没有流水可归档。');
+        return false;
+      }
+
+      const now = new Date();
+      const dateText = now.toISOString().slice(0, 10);
+      const timeText = nowText();
+      const filename = `洗车会员流水归档_${dateText}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}.csv`;
+      const archivedCount = records.length;
+      const previousRecords = records;
+
+      try {
+        downloadCsv(records, filename);
+        records = [];
+        saveRecords();
+        recordFilterMemberId = null;
+        renderRecords();
+        toast(`已归档 ${archivedCount} 条流水`);
+        return true;
+      } catch (error) {
+        records = previousRecords;
+        handleStorageError(error);
+        return false;
+      }
+    }
+
+    function manualArchive() {
+      if (!records.length) {
+        alert('当前没有流水可归档。');
+        return;
+      }
+
+      const confirmed = confirm(
+        `确定手动归档全部流水吗？\n\n` +
+        `将先下载 CSV 备份，然后清空全部流水，包括每个会员的单独流水。\n` +
+        `会员资料、余额和欠款不会删除，之后可以继续记录新流水。\n\n` +
+        `当前共有 ${records.length} 条流水。`
+      );
+      if (!confirmed) return;
+      archiveRecords('manual');
     }
 
     document.getElementById('searchInput').addEventListener('input', renderMembers);
