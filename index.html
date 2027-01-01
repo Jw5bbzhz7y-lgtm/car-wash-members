@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>洗车会员管理</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-title" content="洗车会员" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#f59e0b" />
   <style>
     :root {
       --bg: #f3f6fb;
@@ -591,6 +599,7 @@
       if (e.target.id === 'actionModal') closeModal();
     });
 
+    // 编辑保存时覆盖新增逻辑
     const originalSaveMember = saveMember;
     saveMember = function() {
       if (currentMemberId) {
