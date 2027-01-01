@@ -99,7 +99,9 @@
     .swipe-wrap { position: relative; overflow: hidden; border-radius: var(--radius); margin-bottom: 14px; }
     .swipe-delete {
       position: absolute;
-      inset: 0 auto 0 100%;
+      top: 0;
+      bottom: 0;
+      right: 0;
       width: 86px;
       display: flex;
       align-items: center;
@@ -119,7 +121,16 @@
       transition: transform .22s ease;
       touch-action: pan-y;
     }
-    .swipe-card .card { margin-bottom: 0; }
+    .swipe-card .card { margin-bottom: 0; cursor: pointer; }
+    .swipe-card .actions button { cursor: pointer; }
+    .desktop-delete { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      .swipe-wrap { overflow: visible; }
+      .swipe-delete { display: none; }
+      .swipe-card { transition: none; }
+      .actions { grid-template-columns: repeat(5, 1fr); }
+      .desktop-delete { display: block; }
+    }
     button {
       border: 0;
       border-radius: 12px;
@@ -401,8 +412,8 @@
         const cls = balance < 0 ? 'negative' : 'positive';
         return `
           <div class="swipe-wrap" data-member-id="${m.id}">
-            <button class="swipe-delete" onclick="deleteMember('${m.id}')">删除</button>
-            <div class="swipe-card">
+            <button class="swipe-delete" onclick="event.stopPropagation();deleteMember('${m.id}')">删除</button>
+            <div class="swipe-card" onclick="openEdit('${m.id}')">
               <div class="card">
                 <div class="member">
                   <div class="member-main">
@@ -419,10 +430,10 @@
                   </div>
                 </div>
                 <div class="actions">
-                  <button class="charge" onclick="openAction('charge','${m.id}')">充值</button>
-                  <button class="deduct" onclick="openAction('deduct','${m.id}')">扣款</button>
-                  <button class="gray" onclick="openEdit('${m.id}')">编辑</button>
-                  <button class="gray" onclick="openMemberRecords('${m.id}')">流水</button>
+                  <button class="charge" onclick="event.stopPropagation();openAction('charge','${m.id}')">充值</button>
+                  <button class="deduct" onclick="event.stopPropagation();openAction('deduct','${m.id}')">扣款</button>
+                  <button class="gray" onclick="event.stopPropagation();openMemberRecords('${m.id}')">流水</button>
+                  <button class="danger desktop-delete" onclick="event.stopPropagation();deleteMember('${m.id}')">删除</button>
                 </div>
               </div>
             </div>
@@ -668,8 +679,9 @@
         });
 
         card.addEventListener('click', e => {
-          if (card.style.transform.includes('-86')) {
+          if (card.style.transform.includes('-86') && !e.target.closest('.swipe-delete')) {
             e.preventDefault();
+            e.stopPropagation();
             card.style.transform = 'translateX(0)';
           }
         });
