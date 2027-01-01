@@ -332,8 +332,59 @@
       catch { return []; }
     }
 
+    const STORAGE_LIMIT = 5 * 1024 * 1024;
+    const STORAGE_WARNING_RATIO = 0.8;
+
+    function getStorageBytes() {
+      let total = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        const value = localStorage.getItem(key) || '';
+        total += new Blob([key, value]).size;
+      }
+      return total;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+    }
+
+    function storageWarningMessage() {
+      const used = getStorageBytes();
+      return `当前本地数据约 ${formatBytes(used)}，已接近浏览器约 5 MB 的上限。\n\n建议先导出流水备份，并删除不需要的旧流水或会员。`;
+    }
+
+    function checkStorageBeforeSave() {
+      const used = getStorageBytes();
+      if (used >= STORAGE_LIMIT * STORAGE_WARNING_RATIO) {
+        alert(storageWarningMessage());
+        return false;
+      }
+      return true;
+    }
+
+    function handleStorageError(error) {
+      const isQuota = error && (
+        error.name === 'QuotaExceededError' ||
+        error.code === 22 ||
+        error.code === 1014
+      );
+      if (isQuota) {
+        alert('保存失败：本地存储空间已满。\n\n请先导出 CSV 或完整备份，再删除不需要的旧流水、会员后重试。');
+      } else {
+        alert('保存失败：' + (error && error.message ? error.message : '未知错误'));
+      }
+    }
+
     function saveMembers() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+      } catch (error) {
+        handleStorageError(error);
+        throw error;
+      }
     }
 
     function loadRecords() {
@@ -342,7 +393,12 @@
     }
 
     function saveRecords() {
-      localStorage.setItem('car_wash_records_v1', JSON.stringify(records));
+      try {
+        localStorage.setItem('car_wash_records_v1', JSON.stringify(records));
+      } catch (error) {
+        handleStorageError(error);
+        throw error;
+      }
     }
 
     function uid() {
@@ -505,8 +561,11 @@
         note,
         createdAt: nowText()
       };
+      if (!checkStorageBeforeSave()) return;
+
+      const previousMembers = members;
+      const previousRecords = records;
       members.unshift(member);
-      saveMembers();
 
       if (initial !== 0) {
         records.unshift({
@@ -520,7 +579,15 @@
           note: '建档初始余额',
           time: nowText()
         });
-        saveRecords();
+      }
+
+      try {
+        saveMembers();
+        if (initial !== 0) saveRecords();
+      } catch (error) {
+        members = previousMembers;
+        records = previousRecords;
+        return;
       }
 
       clearAddForm();
@@ -582,8 +649,12 @@
         return;
       }
 
+      if (!checkStorageBeforeSave()) return;
+
       const before = Number(m.balance || 0);
       const signed = currentAction === 'charge' ? amount : -amount;
+      const previousBalance = m.balance;
+      const previousRecords = records;
       m.balance = Number((before + signed).toFixed(2));
 
       records.unshift({
@@ -599,8 +670,15 @@
         time: nowText()
       });
 
-      saveMembers();
-      saveRecords();
+      try {
+        saveMembers();
+        saveRecords();
+      } catch (error) {
+        m.balance = previousBalance;
+        records = previousRecords;
+        return;
+      }
+
       closeModal();
       renderMembers();
       toast(currentAction === 'charge' ? '充值成功' : '扣款成功');
@@ -619,10 +697,19 @@
       const message = `确定删除「${name}」吗？\n\n该会员的资料和 ${count} 条流水都会一起删除，且无法恢复。`;
       if (!confirm(message)) return;
 
+      const previousMembers = members;
+      const previousRecords = records;
       members = members.filter(x => x.id !== id);
       records = records.filter(r => r.memberId !== id);
-      saveMembers();
-      saveRecords();
+
+      try {
+        saveMembers();
+        saveRecords();
+      } catch (error) {
+        members = previousMembers;
+        records = previousRecords;
+        return;
+      }
 
       if (recordFilterMemberId === id) recordFilterMemberId = null;
       renderMembers();
@@ -726,11 +813,26 @@
       if (currentMemberId) {
         const m = members.find(x => x.id === currentMemberId);
         if (!m) return;
+        if (!checkStorageBeforeSave()) return;
+
+        const previousData = {
+          name: m.name,
+          phone: m.phone,
+          plate: m.plate,
+          note: m.note
+        };
         m.name = document.getElementById('nameInput').value.trim();
         m.phone = document.getElementById('phoneInput').value.trim();
         m.plate = document.getElementById('plateInput').value.trim().toUpperCase();
         m.note = document.getElementById('noteInput').value.trim();
-        saveMembers();
+
+        try {
+          saveMembers();
+        } catch (error) {
+          Object.assign(m, previousData);
+          return;
+        }
+
         currentMemberId = null;
         document.getElementById('initialBalanceInput').disabled = false;
         document.querySelector('#addView h2').textContent = '新增会员';
