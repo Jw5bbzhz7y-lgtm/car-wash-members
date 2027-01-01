@@ -87,7 +87,7 @@
     .balance.negative { color: var(--red); }
     .balance.positive { color: var(--green); }
     .balance small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
-    .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
     button {
       border: 0;
       border-radius: 12px;
@@ -240,7 +240,7 @@
     <section id="recordsView" class="view">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-          <h2 style="margin:0;font-size:19px;">全部流水</h2>
+          <h2 id="recordsTitle" style="margin:0;font-size:19px;">全部流水</h2>
           <button class="gray" style="padding:9px 12px;" onclick="exportCsv()">导出 CSV</button>
         </div>
         <div class="hint">充值、扣款、修改余额都会自动记录日期和时间。</div>
@@ -282,6 +282,7 @@
     let records = loadRecords();
     let currentAction = null;
     let currentMemberId = null;
+    let recordFilterMemberId = null;
 
     function loadMembers() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
@@ -330,6 +331,7 @@
     }
 
     function switchView(view) {
+      if (view !== 'records') recordFilterMemberId = null;
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById(view + 'View').classList.add('active');
       document.querySelectorAll('.bottom-nav button').forEach(b => {
@@ -385,19 +387,37 @@
               <button class="charge" onclick="openAction('charge','${m.id}')">充值</button>
               <button class="deduct" onclick="openAction('deduct','${m.id}')">扣款</button>
               <button class="gray" onclick="openEdit('${m.id}')">编辑</button>
+              <button class="gray" onclick="openMemberRecords('${m.id}')">流水</button>
             </div>
           </div>
         `;
       }).join('');
     }
 
+    function getFilteredRecords() {
+      return records.filter(r => {
+        if (recordFilterMemberId && r.memberId !== recordFilterMemberId) return false;
+        return true;
+      });
+    }
+
     function renderRecords() {
       const box = document.getElementById('recordList');
-      if (!records.length) {
+      const title = document.getElementById('recordsTitle');
+      const filtered = getFilteredRecords();
+
+      if (recordFilterMemberId) {
+        const m = members.find(x => x.id === recordFilterMemberId);
+        title.textContent = `${m ? (m.name || '未填写姓名') : '该会员'}的流水`;
+      } else {
+        title.textContent = '全部流水';
+      }
+
+      if (!filtered.length) {
         box.innerHTML = `<div class="card empty">暂无流水记录</div>`;
         return;
       }
-      box.innerHTML = records.map(r => {
+      box.innerHTML = filtered.map(r => {
         const isPlus = r.type === '充值' || r.type === '余额调整';
         const sign = r.type === '充值' ? '+' : (r.type === '扣款' ? '-' : '');
         return `
@@ -537,9 +557,14 @@
       toast(currentAction === 'charge' ? '充值成功' : '扣款成功');
     }
 
+    function openMemberRecords(id) {
+      recordFilterMemberId = id;
+      switchView('records');
+    }
+
     function exportCsv() {
       const header = ['时间','姓名','电话','车牌','类型','金额','变动后余额','备注'];
-      const rows = records.map(r => {
+      const rows = getFilteredRecords().map(r => {
         const member = members.find(m => m.id === r.memberId);
         const after = member ? member.balance : '';
         return [
