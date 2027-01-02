@@ -327,7 +327,7 @@
         </div>
         <div class="form-actions">
           <button class="gray" onclick="switchView('members')">取消</button>
-          <button onclick="saveMember()">保存会员</button>
+          <button id="saveMemberBtn" type="button" onclick="saveMember()">保存会员</button>
         </div>
       </div>
     </section>
@@ -732,6 +732,26 @@
       syncPlateInput();
     }
 
+    function findDuplicateMember({ name, phone, plate }, excludeId = null) {
+      const normalizedPhone = phone.replace(/\D/g, '');
+      const normalizedPlate = plate.toUpperCase().replace(/\s+/g, '');
+      return members.find(m => {
+        if (m.id === excludeId) return false;
+        const sameName = name && m.name && m.name.trim() === name;
+        const samePhone = normalizedPhone && m.phone && m.phone.replace(/\D/g, '') === normalizedPhone;
+        const samePlate = normalizedPlate && m.plate && m.plate.toUpperCase().replace(/\s+/g, '') === normalizedPlate;
+        return sameName || samePhone || samePlate;
+      });
+    }
+
+    function duplicateMessage(duplicate, { name, phone, plate }) {
+      const reasons = [];
+      if (name && duplicate.name && duplicate.name.trim() === name) reasons.push('姓名');
+      if (phone && duplicate.phone && duplicate.phone.replace(/\D/g, '') === phone.replace(/\D/g, '')) reasons.push('电话');
+      if (plate && duplicate.plate && duplicate.plate.toUpperCase().replace(/\s+/g, '') === plate.toUpperCase().replace(/\s+/g, '')) reasons.push('车牌');
+      return `已存在相同${reasons.join('、')}的会员：${duplicate.name || '未填写姓名'}${duplicate.phone ? '｜' + duplicate.phone : ''}${duplicate.plate ? '｜' + duplicate.plate : ''}。\n\n不能重复添加，可直接搜索该会员进行充值、扣款或编辑。`;
+    }
+
     function saveMember() {
       syncPlateInput();
       const name = document.getElementById('nameInput').value.trim();
@@ -742,6 +762,12 @@
 
       if (!name && !phone && !plate) {
         toast('姓名、电话、车牌至少填一项');
+        return;
+      }
+
+      const duplicate = findDuplicateMember({ name, phone, plate });
+      if (duplicate) {
+        alert(duplicateMessage(duplicate, { name, phone, plate }));
         return;
       }
 
@@ -1155,6 +1181,8 @@
         }
       });
     });
+
+    document.getElementById('saveMemberBtn')?.addEventListener('click', saveMember);
     document.querySelectorAll('#actionModal input, #actionModal textarea').forEach(el => {
       el.addEventListener('keydown', event => {
         if (event.key === 'Enter' && el.tagName !== 'TEXTAREA') {
@@ -1194,10 +1222,20 @@
           note: m.note
         };
         syncPlateInput();
-        m.name = document.getElementById('nameInput').value.trim();
-        m.phone = document.getElementById('phoneInput').value.trim();
-        m.plate = document.getElementById('plateInput').value.trim().toUpperCase();
-        m.note = document.getElementById('noteInput').value.trim();
+        const nextName = document.getElementById('nameInput').value.trim();
+        const nextPhone = document.getElementById('phoneInput').value.trim();
+        const nextPlate = document.getElementById('plateInput').value.trim().toUpperCase();
+        const nextNote = document.getElementById('noteInput').value.trim();
+        const duplicate = findDuplicateMember({ name: nextName, phone: nextPhone, plate: nextPlate }, m.id);
+        if (duplicate) {
+          alert(duplicateMessage(duplicate, { name: nextName, phone: nextPhone, plate: nextPlate }));
+          return;
+        }
+
+        m.name = nextName;
+        m.phone = nextPhone;
+        m.plate = nextPlate;
+        m.note = nextNote;
 
         try {
           saveMembers();
