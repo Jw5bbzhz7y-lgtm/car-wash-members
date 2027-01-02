@@ -732,24 +732,37 @@
       syncPlateInput();
     }
 
+    function normalizeName(value) {
+      return String(value || '').trim().replace(/\s+/g, '');
+    }
+
+    function normalizePhone(value) {
+      return String(value || '').replace(/\D/g, '');
+    }
+
+    function normalizePlate(value) {
+      return String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+    }
+
     function findDuplicateMember({ name, phone, plate }, excludeId = null) {
-      const normalizedPhone = phone.replace(/\D/g, '');
-      const normalizedPlate = plate.toUpperCase().replace(/\s+/g, '');
+      const normalizedName = normalizeName(name);
+      const normalizedPhone = normalizePhone(phone);
+      const normalizedPlate = normalizePlate(plate);
       return members.find(m => {
         if (m.id === excludeId) return false;
-        const sameName = name && m.name && m.name.trim() === name;
-        const samePhone = normalizedPhone && m.phone && m.phone.replace(/\D/g, '') === normalizedPhone;
-        const samePlate = normalizedPlate && m.plate && m.plate.toUpperCase().replace(/\s+/g, '') === normalizedPlate;
+        const sameName = normalizedName && normalizeName(m.name) === normalizedName;
+        const samePhone = normalizedPhone && normalizePhone(m.phone) === normalizedPhone;
+        const samePlate = normalizedPlate && normalizePlate(m.plate) === normalizedPlate;
         return sameName || samePhone || samePlate;
       });
     }
 
     function duplicateMessage(duplicate, { name, phone, plate }) {
       const reasons = [];
-      if (name && duplicate.name && duplicate.name.trim() === name) reasons.push('姓名');
-      if (phone && duplicate.phone && duplicate.phone.replace(/\D/g, '') === phone.replace(/\D/g, '')) reasons.push('电话');
-      if (plate && duplicate.plate && duplicate.plate.toUpperCase().replace(/\s+/g, '') === plate.toUpperCase().replace(/\s+/g, '')) reasons.push('车牌');
-      return `已存在相同${reasons.join('、')}的会员：${duplicate.name || '未填写姓名'}${duplicate.phone ? '｜' + duplicate.phone : ''}${duplicate.plate ? '｜' + duplicate.plate : ''}。\n\n不能重复添加，可直接搜索该会员进行充值、扣款或编辑。`;
+      if (normalizeName(name) && normalizeName(duplicate.name) === normalizeName(name)) reasons.push('姓名');
+      if (normalizePhone(phone) && normalizePhone(duplicate.phone) === normalizePhone(phone)) reasons.push('电话');
+      if (normalizePlate(plate) && normalizePlate(duplicate.plate) === normalizePlate(plate)) reasons.push('车牌');
+      return `已存在相同${reasons.join('、')}的会员：${duplicate.name || '未填写姓名'}${duplicate.phone ? '｜' + duplicate.phone : ''}${duplicate.plate ? '｜' + duplicate.plate : ''}。\n\n已阻止重复保存，可直接搜索该会员进行充值、扣款或编辑。`;
     }
 
     function saveMember() {
