@@ -309,7 +309,13 @@
         </div>
         <div class="field">
           <label>车牌号</label>
-          <input id="plateInput" placeholder="例如：鄂F12345" />
+          <div style="display:flex;gap:8px;">
+            <select id="platePrefixSelect" style="width:126px;flex:0 0 126px;">
+              <option value="">选择地区</option>
+            </select>
+            <input id="plateSuffixInput" placeholder="后五位，如 12345" maxlength="6" style="flex:1;" />
+          </div>
+          <input id="plateInput" type="hidden" />
         </div>
         <div class="field">
           <label>初始余额（可填 0 或负数）</label>
@@ -383,6 +389,45 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     const STORAGE_KEY = 'car_wash_members_v1';
+    const PLATE_REGIONS = [
+      { group: '湖北省', items: [
+        ['鄂A', '武汉'], ['鄂B', '黄石'], ['鄂C', '十堰'], ['鄂D', '荆州'],
+        ['鄂E', '宜昌'], ['鄂F', '襄阳'], ['鄂G', '鄂州'], ['鄂H', '荆门'],
+        ['鄂J', '黄冈'], ['鄂K', '孝感'], ['鄂L', '咸宁'], ['鄂M', '仙桃'],
+        ['鄂N', '潜江'], ['鄂P', '神农架'], ['鄂Q', '恩施'], ['鄂R', '天门'],
+        ['鄂S', '随州']
+      ]},
+      { group: '北京市', items: [['京A', '北京'], ['京B', '北京'], ['京C', '北京'], ['京D', '北京'], ['京E', '北京'], ['京F', '北京'], ['京G', '北京'], ['京H', '北京'], ['京J', '北京'], ['京K', '北京'], ['京L', '北京'], ['京M', '北京'], ['京N', '北京'], ['京P', '北京'], ['京Q', '北京'], ['京Y', '北京']] },
+      { group: '天津市', items: [['津A', '天津'], ['津B', '天津'], ['津C', '天津'], ['津D', '天津'], ['津E', '天津']] },
+      { group: '上海市', items: [['沪A', '上海'], ['沪B', '上海'], ['沪C', '上海'], ['沪D', '上海'], ['沪E', '上海'], ['沪F', '上海'], ['沪G', '上海'], ['沪H', '上海'], ['沪J', '上海'], ['沪K', '上海'], ['沪L', '上海'], ['沪M', '上海'], ['沪N', '上海']] },
+      { group: '重庆市', items: [['渝A', '重庆'], ['渝B', '重庆'], ['渝C', '重庆'], ['渝D', '重庆'], ['渝F', '万州'], ['渝G', '涪陵'], ['渝H', '黔江']] },
+      { group: '河北省', items: [['冀A', '石家庄'], ['冀B', '唐山'], ['冀C', '秦皇岛'], ['冀D', '邯郸'], ['冀E', '邢台'], ['冀F', '保定'], ['冀G', '张家口'], ['冀H', '承德'], ['冀J', '沧州'], ['冀R', '廊坊'], ['冀S', '衡水']] },
+      { group: '山西省', items: [['晋A', '太原'], ['晋B', '大同'], ['晋C', '阳泉'], ['晋D', '长治'], ['晋E', '晋城'], ['晋F', '朔州'], ['晋H', '忻州'], ['晋J', '吕梁'], ['晋K', '晋中'], ['晋L', '临汾'], ['晋M', '运城']] },
+      { group: '内蒙古自治区', items: [['蒙A', '呼和浩特'], ['蒙B', '包头'], ['蒙C', '乌海'], ['蒙D', '赤峰'], ['蒙E', '呼伦贝尔'], ['蒙F', '兴安盟'], ['蒙G', '通辽'], ['蒙H', '锡林郭勒'], ['蒙J', '乌兰察布'], ['蒙K', '鄂尔多斯'], ['蒙L', '巴彦淖尔'], ['蒙M', '阿拉善']] },
+      { group: '辽宁省', items: [['辽A', '沈阳'], ['辽B', '大连'], ['辽C', '鞍山'], ['辽D', '抚顺'], ['辽E', '本溪'], ['辽F', '丹东'], ['辽G', '锦州'], ['辽H', '营口'], ['辽J', '阜新'], ['辽K', '辽阳'], ['辽L', '盘锦'], ['辽M', '铁岭'], ['辽N', '朝阳'], ['辽P', '葫芦岛']] },
+      { group: '吉林省', items: [['吉A', '长春'], ['吉B', '吉林'], ['吉C', '四平'], ['吉D', '辽源'], ['吉E', '通化'], ['吉F', '白山'], ['吉G', '白城'], ['吉H', '延边'], ['吉J', '松原']] },
+      { group: '黑龙江省', items: [['黑A', '哈尔滨'], ['黑B', '齐齐哈尔'], ['黑C', '牡丹江'], ['黑D', '佳木斯'], ['黑E', '大庆'], ['黑F', '伊春'], ['黑G', '鸡西'], ['黑H', '鹤岗'], ['黑J', '双鸭山'], ['黑K', '七台河'], ['黑L', '松花江'], ['黑M', '绥化'], ['黑N', '黑河'], ['黑P', '大兴安岭'], ['黑R', '农垦']] },
+      { group: '江苏省', items: [['苏A', '南京'], ['苏B', '无锡'], ['苏C', '徐州'], ['苏D', '常州'], ['苏E', '苏州'], ['苏F', '南通'], ['苏G', '连云港'], ['苏H', '淮安'], ['苏J', '盐城'], ['苏K', '扬州'], ['苏L', '镇江'], ['苏M', '泰州'], ['苏N', '宿迁']] },
+      { group: '浙江省', items: [['浙A', '杭州'], ['浙B', '宁波'], ['浙C', '温州'], ['浙D', '绍兴'], ['浙E', '湖州'], ['浙F', '嘉兴'], ['浙G', '金华'], ['浙H', '衢州'], ['浙J', '台州'], ['浙K', '丽水'], ['浙L', '舟山']] },
+      { group: '安徽省', items: [['皖A', '合肥'], ['皖B', '芜湖'], ['皖C', '蚌埠'], ['皖D', '淮南'], ['皖E', '马鞍山'], ['皖F', '淮北'], ['皖G', '铜陵'], ['皖H', '安庆'], ['皖J', '黄山'], ['皖K', '阜阳'], ['皖L', '宿州'], ['皖M', '滁州'], ['皖N', '六安'], ['皖P', '宣城'], ['皖Q', '巢湖'], ['皖R', '池州'], ['皖S', '亳州']] },
+      { group: '福建省', items: [['闽A', '福州'], ['闽B', '莆田'], ['闽C', '泉州'], ['闽D', '厦门'], ['闽E', '漳州'], ['闽F', '龙岩'], ['闽G', '三明'], ['闽H', '南平'], ['闽J', '宁德'], ['闽K', '平潭']] },
+      { group: '江西省', items: [['赣A', '南昌'], ['赣B', '赣州'], ['赣C', '宜春'], ['赣D', '吉安'], ['赣E', '上饶'], ['赣F', '抚州'], ['赣G', '九江'], ['赣H', '景德镇'], ['赣J', '萍乡'], ['赣K', '新余'], ['赣L', '鹰潭']] },
+      { group: '山东省', items: [['鲁A', '济南'], ['鲁B', '青岛'], ['鲁C', '淄博'], ['鲁D', '枣庄'], ['鲁E', '东营'], ['鲁F', '烟台'], ['鲁G', '潍坊'], ['鲁H', '济宁'], ['鲁J', '泰安'], ['鲁K', '威海'], ['鲁L', '日照'], ['鲁M', '滨州'], ['鲁N', '德州'], ['鲁P', '聊城'], ['鲁Q', '临沂'], ['鲁R', '菏泽'], ['鲁S', '莱芜'], ['鲁U', '青岛增补'], ['鲁V', '潍坊增补'], ['鲁Y', '烟台增补']] },
+      { group: '河南省', items: [['豫A', '郑州'], ['豫B', '开封'], ['豫C', '洛阳'], ['豫D', '平顶山'], ['豫E', '安阳'], ['豫F', '鹤壁'], ['豫G', '新乡'], ['豫H', '焦作'], ['豫J', '濮阳'], ['豫K', '许昌'], ['豫L', '漯河'], ['豫M', '三门峡'], ['豫N', '商丘'], ['豫P', '周口'], ['豫Q', '驻马店'], ['豫R', '南阳'], ['豫S', '信阳'], ['豫U', '济源']] },
+      { group: '湖南省', items: [['湘A', '长沙'], ['湘B', '株洲'], ['湘C', '湘潭'], ['湘D', '衡阳'], ['湘E', '邵阳'], ['湘F', '岳阳'], ['湘G', '张家界'], ['湘H', '益阳'], ['湘J', '常德'], ['湘K', '娄底'], ['湘L', '郴州'], ['湘M', '永州'], ['湘N', '怀化'], ['湘U', '湘西']] },
+      { group: '广东省', items: [['粤A', '广州'], ['粤B', '深圳'], ['粤C', '珠海'], ['粤D', '汕头'], ['粤E', '佛山'], ['粤F', '韶关'], ['粤G', '湛江'], ['粤H', '肇庆'], ['粤J', '江门'], ['粤K', '茂名'], ['粤L', '惠州'], ['粤M', '梅州'], ['粤N', '汕尾'], ['粤P', '河源'], ['粤Q', '阳江'], ['粤R', '清远'], ['粤S', '东莞'], ['粤T', '中山'], ['粤U', '潮州'], ['粤V', '揭阳'], ['粤W', '云浮'], ['粤X', '顺德'], ['粤Y', '南海'], ['粤Z', '港澳入粤']] },
+      { group: '广西壮族自治区', items: [['桂A', '南宁'], ['桂B', '柳州'], ['桂C', '桂林'], ['桂D', '梧州'], ['桂E', '北海'], ['桂F', '崇左'], ['桂G', '来宾'], ['桂H', '桂林增补'], ['桂J', '贺州'], ['桂K', '玉林'], ['桂L', '百色'], ['桂M', '河池'], ['桂N', '钦州'], ['桂P', '防城港'], ['桂R', '贵港']] },
+      { group: '海南省', items: [['琼A', '海口'], ['琼B', '三亚'], ['琼C', '琼海'], ['琼D', '五指山'], ['琼E', '洋浦'], ['琼F', '儋州']] },
+      { group: '四川省', items: [['川A', '成都'], ['川B', '绵阳'], ['川C', '自贡'], ['川D', '攀枝花'], ['川E', '泸州'], ['川F', '德阳'], ['川G', '成都增补'], ['川H', '广元'], ['川J', '遂宁'], ['川K', '内江'], ['川L', '乐山'], ['川M', '资阳'], ['川N', '涪陵'], ['川P', '黔江'], ['川Q', '宜宾'], ['川R', '南充'], ['川S', '达州'], ['川T', '雅安'], ['川U', '阿坝'], ['川V', '甘孜'], ['川W', '凉山'], ['川X', '广安'], ['川Y', '巴中'], ['川Z', '眉山']] },
+      { group: '贵州省', items: [['贵A', '贵阳'], ['贵B', '六盘水'], ['贵C', '遵义'], ['贵D', '铜仁'], ['贵E', '黔西南'], ['贵F', '毕节'], ['贵G', '安顺'], ['贵H', '黔东南'], ['贵J', '黔南']] },
+      { group: '云南省', items: [['云A', '昆明'], ['云B', '东川'], ['云C', '昭通'], ['云D', '曲靖'], ['云E', '楚雄'], ['云F', '玉溪'], ['云G', '红河'], ['云H', '文山'], ['云J', '普洱'], ['云K', '西双版纳'], ['云L', '大理'], ['云M', '保山'], ['云N', '德宏'], ['云P', '丽江'], ['云Q', '怒江'], ['云R', '迪庆'], ['云S', '临沧']] },
+      { group: '西藏自治区', items: [['藏A', '拉萨'], ['藏B', '日喀则'], ['藏C', '山南'], ['藏D', '林芝'], ['藏E', '昌都'], ['藏F', '阿里'], ['藏G', '那曲']] },
+      { group: '陕西省', items: [['陕A', '西安'], ['陕B', '铜川'], ['陕C', '宝鸡'], ['陕D', '咸阳'], ['陕E', '渭南'], ['陕F', '汉中'], ['陕G', '安康'], ['陕H', '商洛'], ['陕J', '延安'], ['陕K', '榆林'], ['陕V', '杨凌']] },
+      { group: '甘肃省', items: [['甘A', '兰州'], ['甘B', '嘉峪关'], ['甘C', '金昌'], ['甘D', '白银'], ['甘E', '天水'], ['甘F', '酒泉'], ['甘G', '张掖'], ['甘H', '武威'], ['甘J', '定西'], ['甘K', '陇南'], ['甘L', '平凉'], ['甘M', '庆阳'], ['甘N', '临夏'], ['甘P', '甘南']] },
+      { group: '青海省', items: [['青A', '西宁'], ['青B', '海东'], ['青C', '海北'], ['青D', '黄南'], ['青E', '海南'], ['青F', '果洛'], ['青G', '玉树'], ['青H', '海西']] },
+      { group: '宁夏回族自治区', items: [['宁A', '银川'], ['宁B', '石嘴山'], ['宁C', '吴忠'], ['宁D', '固原'], ['宁E', '中卫']] },
+      { group: '新疆维吾尔自治区', items: [['新A', '乌鲁木齐'], ['新B', '昌吉'], ['新C', '石河子'], ['新D', '奎屯'], ['新E', '博尔塔拉'], ['新F', '伊犁'], ['新G', '塔城'], ['新H', '阿勒泰'], ['新J', '克拉玛依'], ['新K', '吐鲁番'], ['新L', '哈密'], ['新M', '巴音郭楞'], ['新N', '阿克苏'], ['新P', '克孜勒苏'], ['新Q', '喀什'], ['新R', '和田']] }
+    ];
     let members = loadMembers();
     let records = loadRecords();
     let currentAction = null;
@@ -644,7 +689,51 @@
       }).join('');
     }
 
+    function initPlateSelect() {
+      const select = document.getElementById('platePrefixSelect');
+      if (!select || select.dataset.initialized === '1') return;
+      PLATE_REGIONS.forEach(region => {
+        const group = document.createElement('optgroup');
+        group.label = region.group;
+        region.items.forEach(([code, city]) => {
+          const option = document.createElement('option');
+          option.value = code;
+          option.textContent = `${code} · ${city}`;
+          group.appendChild(option);
+        });
+        select.appendChild(group);
+      });
+      select.dataset.initialized = '1';
+    }
+
+    function composePlate() {
+      const prefix = document.getElementById('platePrefixSelect').value.trim().toUpperCase();
+      const suffix = document.getElementById('plateSuffixInput').value.trim().toUpperCase().replace(/\s+/g, '');
+      return prefix && suffix ? `${prefix}${suffix}` : '';
+    }
+
+    function syncPlateInput() {
+      document.getElementById('plateInput').value = composePlate();
+    }
+
+    function splitPlate(plate) {
+      const value = String(plate || '').trim().toUpperCase();
+      const match = value.match(/^([\u4e00-\u9fa5][A-Z])(.*)$/);
+      if (!match) return { prefix: '', suffix: value };
+      return { prefix: match[1], suffix: match[2] };
+    }
+
+    function setPlateFields(plate) {
+      initPlateSelect();
+      const { prefix, suffix } = splitPlate(plate);
+      const select = document.getElementById('platePrefixSelect');
+      select.value = prefix;
+      document.getElementById('plateSuffixInput').value = suffix;
+      syncPlateInput();
+    }
+
     function saveMember() {
+      syncPlateInput();
       const name = document.getElementById('nameInput').value.trim();
       const phone = document.getElementById('phoneInput').value.trim();
       const plate = document.getElementById('plateInput').value.trim().toUpperCase();
@@ -700,7 +789,7 @@
     function clearAddForm() {
       document.getElementById('nameInput').value = '';
       document.getElementById('phoneInput').value = '';
-      document.getElementById('plateInput').value = '';
+      setPlateFields('');
       document.getElementById('initialBalanceInput').value = '0';
       document.getElementById('noteInput').value = '';
     }
@@ -710,7 +799,7 @@
       if (!m) return;
       document.getElementById('nameInput').value = m.name || '';
       document.getElementById('phoneInput').value = m.phone || '';
-      document.getElementById('plateInput').value = m.plate || '';
+      setPlateFields(m.plate || '');
       document.getElementById('initialBalanceInput').value = m.balance || 0;
       document.getElementById('noteInput').value = m.note || '';
       document.getElementById('initialBalanceInput').disabled = true;
@@ -1042,6 +1131,9 @@
       archiveRecords('member', id);
     }
 
+    initPlateSelect();
+    document.getElementById('platePrefixSelect').addEventListener('change', syncPlateInput);
+    document.getElementById('plateSuffixInput').addEventListener('input', syncPlateInput);
     document.getElementById('searchInput').addEventListener('input', renderMembers);
     document.getElementById('debtStat').addEventListener('click', () => switchView('debt'));
     document.getElementById('debtStat').addEventListener('keydown', e => {
@@ -1072,6 +1164,7 @@
           plate: m.plate,
           note: m.note
         };
+        syncPlateInput();
         m.name = document.getElementById('nameInput').value.trim();
         m.phone = document.getElementById('phoneInput').value.trim();
         m.plate = document.getElementById('plateInput').value.trim().toUpperCase();
