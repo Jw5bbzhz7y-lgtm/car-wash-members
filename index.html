@@ -342,7 +342,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <h2 id="recordsTitle" style="margin:0;font-size:19px;">全部流水</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="gray" style="padding:9px 12px;" onclick="exportCsv()">导出 CSV</button>
+            <button class="gray" style="padding:9px 12px;" onclick="exportCsv()">导出 Excel</button>
             <button class="danger" style="padding:9px 12px;" onclick="manualArchive()">全部归档</button>
             <button id="archiveMemberBtn" class="gray" style="padding:9px 12px;display:none;" onclick="archiveMemberRecords(recordFilterMemberId)">归档此会员</button>
           </div>
@@ -380,6 +380,7 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     const STORAGE_KEY = 'car_wash_members_v1';
     let members = loadMembers();
@@ -440,7 +441,7 @@
         error.code === 1014
       );
       if (isQuota) {
-        alert('保存失败：本地存储空间已满。\n\n请先导出 CSV 或完整备份，再删除不需要的旧流水、会员后重试。');
+        alert('保存失败：本地存储空间已满。\n\n请先导出 Excel 或完整备份，再删除不需要的旧流水、会员后重试。');
       } else {
         alert('保存失败：' + (error && error.message ? error.message : '未知错误'));
       }
@@ -892,6 +893,24 @@
       }).join(',')).join('\n');
     }
 
+    function getExportRows(recordsToExport) {
+      return recordsToExport.map(r => {
+        const member = members.find(m => m.id === r.memberId);
+        const amount = Number(r.signedAmount ?? r.amount ?? 0);
+        const balance = member ? Number(member.balance || 0) : '';
+        return {
+          '时间': r.time || '',
+          '姓名': r.memberName || '',
+          '电话': r.phone || '',
+          '车牌': r.plate || '',
+          '类型': r.type || '',
+          '金额': amount,
+          '变动后余额': balance,
+          '备注': r.note || ''
+        };
+      });
+    }
+
     function downloadCsv(recordsToExport, filename) {
       const csv = buildCsv(recordsToExport);
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -903,8 +922,48 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function downloadXlsx(recordsToExport, filename) {
+      if (typeof XLSX === 'undefined') {
+        alert('Excel 组件未加载，已改用 CSV 导出。请检查网络后重试。');
+        downloadCsv(recordsToExport, filename.replace(/\.xlsx$/, '.csv'));
+        return;
+      }
+
+      const rows = getExportRows(recordsToExport);
+      const worksheet = XLSX.utils.json_to_sheet(rows, {
+        header: ['时间', '姓名', '电话', '车牌', '类型', '金额', '变动后余额', '备注']
+      });
+
+      worksheet['!cols'] = [
+        { wch: 20 }, { wch: 14 }, { wch: 15 }, { wch: 14 },
+        { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 24 }
+      ];
+
+      const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1:H1');
+      for (let row = range.s.r + 1; row <= range.e.r; row++) {
+        const timeCell = worksheet[XLSX.utils.encode_cell({ r: row, c: 0 })];
+        if (timeCell) {
+          timeCell.t = 's';
+          timeCell.z = '@';
+        }
+        const phoneCell = worksheet[XLSX.utils.encode_cell({ r: row, c: 2 })];
+        if (phoneCell) {
+          phoneCell.t = 's';
+          phoneCell.z = '@';
+        }
+        const amountCell = worksheet[XLSX.utils.encode_cell({ r: row, c: 5 })];
+        if (amountCell) amountCell.z = '0.00';
+        const balanceCell = worksheet[XLSX.utils.encode_cell({ r: row, c: 6 })];
+        if (balanceCell) balanceCell.z = '0.00';
+      }
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, '流水');
+      XLSX.writeFile(workbook, filename);
+    }
+
     function exportCsv() {
-      downloadCsv(getFilteredRecords(), `洗车会员流水_${new Date().toISOString().slice(0,10)}.csv`);
+      downloadXlsx(getFilteredRecords(), `洗车会员流水_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
     function archiveRecords(mode, memberId = null) {
@@ -923,12 +982,12 @@
       const timePart = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
       const member = memberId ? members.find(m => m.id === memberId) : null;
       const safeName = member ? String(member.name || '未填写姓名').replace(/[\\/:*?"<>|]/g, '_') : '全部';
-      const filename = `洗车会员流水归档_${safeName}_${dateText}_${timePart}.csv`;
+      const filename = `洗车会员流水归档_${safeName}_${dateText}_${timePart}.xlsx`;
       const archivedCount = targetRecords.length;
       const previousRecords = records;
 
       try {
-        downloadCsv(targetRecords, filename);
+        downloadXlsx(targetRecords, filename);
 
         if (memberId) {
           records = records.filter(r => r.memberId !== memberId);
@@ -956,7 +1015,7 @@
 
       const confirmed = confirm(
         `确定手动归档全部流水吗？\n\n` +
-        `将先下载 CSV 备份，然后清空全部流水。\n` +
+        `将先下载 Excel 备份，然后清空全部流水。\n` +
         `会员资料、余额和欠款不会删除，之后可以继续记录新流水。\n\n` +
         `当前共有 ${records.length} 条流水。`
       );
@@ -976,7 +1035,7 @@
 
       const confirmed = confirm(
         `确定归档「${member.name || '未填写姓名'}」的流水吗？\n\n` +
-        `将先下载该会员的 CSV 备份，然后只删除该会员的 ${count} 条流水。\n` +
+        `将先下载该会员的 Excel 备份，然后只删除该会员的 ${count} 条流水。\n` +
         `其他会员的流水不会删除，会员资料、余额和欠款也会保留。`
       );
       if (!confirmed) return;
