@@ -1134,6 +1134,36 @@
     initPlateSelect();
     document.getElementById('platePrefixSelect').addEventListener('change', syncPlateInput);
     document.getElementById('plateSuffixInput').addEventListener('input', syncPlateInput);
+    const memberFormFields = [
+      'nameInput',
+      'phoneInput',
+      'platePrefixSelect',
+      'plateSuffixInput',
+      'initialBalanceInput',
+      'noteInput'
+    ];
+    memberFormFields.forEach((id, index) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        if (index < memberFormFields.length - 1) {
+          const next = document.getElementById(memberFormFields[index + 1]);
+          if (next) next.focus();
+        } else {
+          saveMember();
+        }
+      });
+    });
+    document.querySelectorAll('#actionModal input, #actionModal textarea').forEach(el => {
+      el.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && el.tagName !== 'TEXTAREA') {
+          event.preventDefault();
+          confirmAction();
+        }
+      });
+    });
     document.getElementById('searchInput').addEventListener('input', renderMembers);
     document.getElementById('debtStat').addEventListener('click', () => switchView('debt'));
     document.getElementById('debtStat').addEventListener('keydown', e => {
