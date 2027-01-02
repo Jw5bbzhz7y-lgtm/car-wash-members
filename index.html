@@ -14,36 +14,46 @@
   <meta name="theme-color" content="#f59e0b" />
   <style>
     :root {
-      --bg: #f3f6fb;
-      --card: #ffffff;
+      --bg: #f6f8fc;
+      --card: rgba(255, 255, 255, .24);
       --text: #172033;
-      --muted: #6b7688;
-      --line: #e5eaf2;
+      --muted: #64748b;
+      --line: rgba(255, 255, 255, .72);
       --primary: #2563eb;
       --primary-dark: #1d4ed8;
       --green: #16a34a;
       --red: #dc2626;
       --orange: #f59e0b;
-      --shadow: 0 10px 30px rgba(15, 23, 42, .08);
-      --radius: 18px;
+      --shadow: 0 14px 38px rgba(15, 23, 42, .10);
+      --radius: 22px;
+      --glass-blur: blur(24px) saturate(180%);
+      --glass-highlight: inset 0 1px 0 rgba(255,255,255,.88);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      padding-bottom: 92px;
+      padding-bottom: 118px;
+      background:
+        radial-gradient(circle at 8% 4%, rgba(59,130,246,.18), transparent 30%),
+        radial-gradient(circle at 92% 12%, rgba(249,115,22,.14), transparent 28%),
+        radial-gradient(circle at 16% 58%, rgba(16,185,129,.13), transparent 32%),
+        radial-gradient(circle at 88% 76%, rgba(168,85,247,.13), transparent 32%),
+        linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+      background-attachment: fixed;
     }
     header {
       position: sticky;
       top: 0;
       z-index: 10;
-      background: rgba(243, 246, 251, .92);
-      backdrop-filter: blur(12px);
+      background: rgba(248, 250, 252, .58);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border-bottom: 1px solid rgba(255,255,255,.55);
       padding: 18px 16px 12px;
     }
-    h1 { margin: 0 0 12px; font-size: 22px; }
+    h1 { margin: 0 0 12px; font-size: 22px; letter-spacing: -.03em; }
     .stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -51,17 +61,19 @@
       margin-bottom: 12px;
     }
     .stat {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 10px;
-      box-shadow: 0 4px 14px rgba(15,23,42,.04);
+      background: rgba(255,255,255,.22);
+      border: 1px solid rgba(255,255,255,.54);
+      border-radius: 18px;
+      padding: 11px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.68), 0 8px 22px rgba(15,23,42,.05);
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
     }
     .stat b { display: block; font-size: 17px; margin-top: 3px; }
     .stat span { color: var(--muted); font-size: 12px; }
     .stat.clickable { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
     .stat.clickable:active { transform: scale(.97); }
-    .stat.clickable:hover { box-shadow: 0 6px 18px rgba(15,23,42,.1); }
+    .stat.clickable:hover { box-shadow: var(--glass-highlight), 0 10px 28px rgba(15,23,42,.12); }
     .debt-row { display: flex; align-items: center; gap: 12px; }
     .debt-info { flex: 1; min-width: 0; }
     .debt-amount { color: var(--red); font-weight: 800; white-space: nowrap; }
@@ -69,18 +81,23 @@
     .search {
       width: 100%;
       border: 1px solid var(--line);
-      background: var(--card);
-      border-radius: 14px;
+      background: rgba(255,255,255,.24);
+      border-radius: 16px;
       padding: 12px 14px;
       font-size: 15px;
       outline: none;
+      box-shadow: var(--glass-highlight);
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
     }
     main { padding: 0 16px; }
     .card {
       background: var(--card);
-      border: 1px solid var(--line);
+      border: 1px solid rgba(255,255,255,.58);
       border-radius: var(--radius);
-      box-shadow: var(--shadow);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 10px 28px rgba(15,23,42,.07);
+      backdrop-filter: blur(20px) saturate(170%);
+      -webkit-backdrop-filter: blur(20px) saturate(170%);
       padding: 16px;
       margin-bottom: 14px;
     }
@@ -98,61 +115,91 @@
       white-space: nowrap;
       font-weight: 800;
       font-size: 18px;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
     }
-    .balance.negative { color: var(--red); }
-    .balance.positive { color: var(--green); }
+    .balance.negative { color: #dc2626; }
+    .balance.positive { color: #15803d; }
     .balance small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
     .actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
-    .swipe-wrap { position: relative; overflow: hidden; border-radius: var(--radius); margin-bottom: 14px; }
+    .swipe-wrap {
+      position: relative;
+      overflow: visible;
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+      background: transparent;
+    }
     .swipe-delete {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      right: 0;
-      width: 86px;
-      display: flex;
+      position: static;
+      width: auto;
+      height: auto;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: var(--red);
-      color: #fff;
+      background: linear-gradient(135deg, rgba(254,202,202,.34), rgba(252,165,165,.18));
+      border: 1px solid rgba(252,165,165,.58);
+      color: #b91c1c;
+      font-size: 14px;
       font-weight: 800;
-      font-size: 15px;
-      border-radius: 0;
-      z-index: 1;
+      letter-spacing: 0;
+      text-shadow: none;
+      border-radius: 15px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.58), 0 8px 18px rgba(239,68,68,.08);
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      z-index: auto;
+      padding: 11px 10px;
+      transform: none;
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .swipe-delete:active {
+      transform: scale(.97);
     }
     .swipe-card {
       position: relative;
       z-index: 2;
-      background: #fff;
+      background: transparent;
       border-radius: var(--radius);
-      transition: transform .22s ease;
+      transition: none;
       touch-action: pan-y;
+      box-shadow: none;
+      will-change: auto;
+    }
+    .swipe-card .card {
+      background: linear-gradient(135deg, rgba(255,255,255,.46), rgba(255,255,255,.20));
+      border: 1px solid rgba(255,255,255,.72);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.86), 0 16px 38px rgba(15,23,42,.11);
+      backdrop-filter: blur(30px) saturate(200%);
+      -webkit-backdrop-filter: blur(30px) saturate(200%);
+      padding-right: 20px;
     }
     .swipe-card .card { margin-bottom: 0; cursor: pointer; }
     .swipe-card .actions button { cursor: pointer; }
-    .desktop-delete { display: none; }
     @media (hover: hover) and (pointer: fine) {
       .swipe-wrap { overflow: visible; }
-      .swipe-delete { display: none; }
-      .swipe-card { transition: none; }
-      .actions { grid-template-columns: repeat(6, 1fr); }
-      .desktop-delete { display: block; }
+      .swipe-card .card { box-shadow: inset 0 1px 0 rgba(255,255,255,.86), 0 16px 38px rgba(15,23,42,.11); }
     }
     button {
-      border: 0;
-      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.58);
+      border-radius: 15px;
       padding: 11px 10px;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
-      color: #fff;
-      background: var(--primary);
+      color: #1d4ed8;
+      background: rgba(59,130,246,.16);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 8px 18px rgba(37,99,235,.10);
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
     }
     button:active { transform: scale(.98); }
-    button.charge { background: var(--green); }
-    button.deduct { background: var(--orange); }
-    button.gray { background: #64748b; }
-    button.danger { background: var(--red); }
+    button.charge { color: #15803d; background: rgba(34,197,94,.17); border-color: rgba(134,239,172,.62); box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 8px 18px rgba(22,163,74,.10); }
+    button.deduct { color: #b45309; background: rgba(245,158,11,.18); border-color: rgba(253,224,71,.66); box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 8px 18px rgba(245,158,11,.10); }
+    button.gray { color: #475569; background: rgba(100,116,139,.16); border-color: rgba(203,213,225,.72); box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 8px 18px rgba(71,85,105,.08); }
+    button.danger { color: #b91c1c; background: rgba(239,68,68,.16); border-color: rgba(252,165,165,.66); box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 8px 18px rgba(220,38,38,.10); }
     .empty {
       text-align: center;
       color: var(--muted);
@@ -161,30 +208,79 @@
     }
     .bottom-nav {
       position: fixed;
-      left: 0; right: 0; bottom: 0;
+      left: 50%;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(420px, calc(100% - 28px));
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      background: rgba(255,255,255,.96);
-      border-top: 1px solid var(--line);
-      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(255,255,255,.045);
+      border: 1px solid rgba(255,255,255,.24);
+      border-radius: 999px;
+      padding: 5px;
       z-index: 20;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.34), 0 12px 30px rgba(15,23,42,.08);
+      backdrop-filter: blur(30px) saturate(210%);
+      -webkit-backdrop-filter: blur(30px) saturate(210%);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    .bottom-nav button { background: transparent; color: var(--muted); box-shadow: none; }
-    .bottom-nav button.active { color: var(--primary); }
+    .nav-pill {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: calc((100% - 10px) / 3);
+      height: calc(100% - 10px);
+      border-radius: 999px;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.07) 48%, rgba(255,255,255,.13));
+      border: 1px solid rgba(255,255,255,.38);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.62),
+        inset 0 -8px 18px rgba(255,255,255,.08),
+        0 8px 22px rgba(15,23,42,.08);
+      transition: transform .38s cubic-bezier(.22,1,.36,1);
+      pointer-events: none;
+      will-change: transform;
+    }
+    .bottom-nav.dragging .nav-pill { transition: none; }
+    .bottom-nav button {
+      position: relative;
+      z-index: 1;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 11px 8px;
+      font-size: 14px;
+      transition: color .22s ease, transform .18s ease;
+      touch-action: pan-y;
+    }
+    .bottom-nav button.active { color: var(--primary-dark); }
+    .bottom-nav button:active { transform: scale(.96); }
     .view { display: none; }
     .view.active { display: block; }
     .field { margin-bottom: 13px; }
     label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
     input, select, textarea {
       width: 100%;
-      border: 1px solid var(--line);
-      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.76);
+      border-radius: 14px;
       padding: 12px 13px;
       font-size: 15px;
       outline: none;
-      background: #fff;
+      background: rgba(255,255,255,.22);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.62);
+      backdrop-filter: blur(14px) saturate(150%);
+      -webkit-backdrop-filter: blur(14px) saturate(150%);
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    input:focus, select:focus, textarea:focus {
+      border-color: rgba(37,99,235,.55);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.82), 0 0 0 3px rgba(37,99,235,.12);
+    }
     .form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
     .record {
       display: flex;
@@ -203,7 +299,9 @@
     .modal-mask {
       position: fixed;
       inset: 0;
-      background: rgba(15,23,42,.48);
+      background: rgba(15,23,42,.34);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       display: none;
       align-items: flex-end;
       justify-content: center;
@@ -213,9 +311,14 @@
     .modal {
       width: 100%;
       max-width: 560px;
-      background: #fff;
-      border-radius: 24px 24px 0 0;
+      background: rgba(255,255,255,.62);
+      border: 1px solid rgba(255,255,255,.76);
+      border-bottom: 0;
+      border-radius: 28px 28px 0 0;
       padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 -18px 50px rgba(15,23,42,.20);
+      backdrop-filter: blur(34px) saturate(190%);
+      -webkit-backdrop-filter: blur(34px) saturate(190%);
       animation: up .18s ease-out;
     }
     @keyframes up { from { transform: translateY(30px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
@@ -226,7 +329,8 @@
       left: 50%;
       bottom: 105px;
       transform: translateX(-50%);
-      background: rgba(15,23,42,.9);
+      background: rgba(15,23,42,.58);
+      border: 1px solid rgba(255,255,255,.24);
       color: #fff;
       padding: 10px 16px;
       border-radius: 999px;
@@ -236,6 +340,8 @@
       transition: .2s;
       z-index: 100;
       white-space: nowrap;
+      backdrop-filter: blur(20px) saturate(170%);
+      -webkit-backdrop-filter: blur(20px) saturate(170%);
     }
     .toast.show { opacity: 1; }
     .hint { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 10px; }
@@ -364,7 +470,8 @@
     </section>
   </main>
 
-  <nav class="bottom-nav">
+  <nav class="bottom-nav" id="bottomNav" aria-label="底部导航">
+    <span class="nav-pill" id="navPill" aria-hidden="true"></span>
     <button class="active" data-view="members" onclick="switchView('members')">会员</button>
     <button data-view="add" onclick="switchView('add')">新增</button>
     <button data-view="records" onclick="switchView('records')">流水</button>
@@ -680,6 +787,16 @@
       el._timer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 
+    function moveNavPill(view) {
+      const nav = document.getElementById('bottomNav');
+      const pill = document.getElementById('navPill');
+      const active = nav && nav.querySelector(`button[data-view="${view}"]`);
+      if (!nav || !pill || !active) return;
+      const navRect = nav.getBoundingClientRect();
+      const btnRect = active.getBoundingClientRect();
+      pill.style.transform = `translateX(${btnRect.left - navRect.left - 6}px)`;
+    }
+
     function switchView(view) {
       if (view !== 'records') recordFilterMemberId = null;
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -687,6 +804,7 @@
       document.querySelectorAll('.bottom-nav button').forEach(b => {
         b.classList.toggle('active', b.dataset.view === view);
       });
+      requestAnimationFrame(() => moveNavPill(view));
       if (view === 'members') renderMembers();
       if (view === 'debt') renderDebtMembers();
       if (view === 'records') renderRecords();
@@ -751,7 +869,6 @@
         const cls = balance < 0 ? 'negative' : 'positive';
         return `
           <div class="swipe-wrap" data-member-id="${m.id}">
-            <button class="swipe-delete" onclick="event.stopPropagation();deleteMember('${m.id}')">删除</button>
             <div class="swipe-card" onclick="openEdit('${m.id}')">
               <div class="card">
                 <div class="member">
@@ -773,7 +890,7 @@
                   <button class="deduct" onclick="event.stopPropagation();openAction('deduct','${m.id}')">扣款</button>
                   <button class="gray" onclick="event.stopPropagation();openMemberRecords('${m.id}')">流水</button>
                   <button class="gray" onclick="event.stopPropagation();archiveMemberRecords('${m.id}')">归档</button>
-                  <button class="danger desktop-delete" onclick="event.stopPropagation();deleteMember('${m.id}')">删除</button>
+                  <button class="swipe-delete" aria-label="删除会员" onclick="event.stopPropagation();deleteMember('${m.id}')">删除</button>
                 </div>
               </div>
             </div>
@@ -1086,61 +1203,17 @@
     }
 
     function closeAllSwipes() {
-      document.querySelectorAll('.swipe-card').forEach(card => {
-        card.style.transform = 'translateX(0)';
+      document.querySelectorAll('.swipe-wrap').forEach(wrap => {
+        const card = wrap.querySelector('.swipe-card');
+        if (card) card.style.transform = 'translateX(0)';
+        wrap.classList.remove('is-open');
       });
     }
 
     function bindSwipeCards() {
-      document.querySelectorAll('.swipe-wrap').forEach(wrap => {
-        const card = wrap.querySelector('.swipe-card');
-        let startX = 0;
-        let startY = 0;
-        let currentX = 0;
-        let dragging = false;
-        let horizontal = false;
-
-        card.addEventListener('touchstart', e => {
-          startX = e.touches[0].clientX;
-          startY = e.touches[0].clientY;
-          currentX = 0;
-          dragging = true;
-          horizontal = false;
-          card.style.transition = 'none';
-        }, { passive: true });
-
-        card.addEventListener('touchmove', e => {
-          if (!dragging) return;
-          const dx = e.touches[0].clientX - startX;
-          const dy = e.touches[0].clientY - startY;
-          if (!horizontal && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
-            horizontal = true;
-            closeAllSwipes();
-          }
-          if (horizontal) {
-            currentX = Math.min(0, Math.max(-86, dx));
-            card.style.transform = `translateX(${currentX}px)`;
-          }
-        }, { passive: true });
-
-        card.addEventListener('touchend', () => {
-          if (!dragging) return;
-          dragging = false;
-          card.style.transition = '';
-          if (horizontal && currentX < -43) {
-            card.style.transform = 'translateX(-86px)';
-          } else {
-            card.style.transform = 'translateX(0)';
-          }
-        });
-
-        card.addEventListener('click', e => {
-          if (card.style.transform.includes('-86') && !e.target.closest('.swipe-delete')) {
-            e.preventDefault();
-            e.stopPropagation();
-            card.style.transform = 'translateX(0)';
-          }
-        });
+      // 手机端和电脑端统一为常驻圆形删除按钮，不再使用左滑展开。
+      document.querySelectorAll('.swipe-card').forEach(card => {
+        card.style.transform = 'translateX(0)';
       });
     }
 
@@ -1345,6 +1418,73 @@
     });
     document.getElementById('searchInput').addEventListener('input', renderMembers);
     document.getElementById('debtStat').addEventListener('click', () => switchView('debt'));
+    const bottomNav = document.getElementById('bottomNav');
+    const navPill = document.getElementById('navPill');
+    let navDrag = null;
+
+    function navMetrics() {
+      const navRect = bottomNav.getBoundingClientRect();
+      const pillWidth = (navRect.width - 12) / 3;
+      return { navRect, pillWidth, maxX: pillWidth * 2 };
+    }
+
+    function navIndexFromClientX(clientX) {
+      const { navRect } = navMetrics();
+      const x = clientX - navRect.left;
+      return Math.max(0, Math.min(2, Math.floor(x / (navRect.width / 3))));
+    }
+
+    function setPillX(x) {
+      const { maxX } = navMetrics();
+      const clamped = Math.max(0, Math.min(maxX, x));
+      navPill.style.transform = `translateX(${clamped}px)`;
+    }
+
+    bottomNav.addEventListener('pointerdown', e => {
+      const active = bottomNav.querySelector('button.active');
+      const { pillWidth } = navMetrics();
+      const currentIndex = ['members', 'add', 'records'].indexOf(active?.dataset.view);
+      navDrag = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startPillX: Math.max(0, currentIndex) * pillWidth,
+        moved: false
+      };
+      bottomNav.classList.add('dragging');
+      bottomNav.setPointerCapture?.(e.pointerId);
+    });
+
+    bottomNav.addEventListener('pointermove', e => {
+      if (!navDrag || e.pointerId !== navDrag.pointerId) return;
+      const dx = e.clientX - navDrag.startX;
+      const dy = e.clientY - navDrag.startY;
+      if (!navDrag.moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+        navDrag.moved = true;
+      }
+      if (!navDrag.moved) return;
+      setPillX(navDrag.startPillX + dx);
+    });
+
+    function endNavDrag(e) {
+      if (!navDrag) return;
+      const index = navIndexFromClientX(e.clientX);
+      const view = ['members', 'add', 'records'][index];
+      navDrag = null;
+      bottomNav.classList.remove('dragging');
+      switchView(view);
+    }
+    bottomNav.addEventListener('pointerup', endNavDrag);
+    bottomNav.addEventListener('pointercancel', () => {
+      navDrag = null;
+      bottomNav.classList.remove('dragging');
+      const active = bottomNav.querySelector('button.active');
+      if (active) moveNavPill(active.dataset.view);
+    });
+    window.addEventListener('resize', () => {
+      const active = document.querySelector('.bottom-nav button.active');
+      if (active) moveNavPill(active.dataset.view);
+    });
     document.getElementById('debtStat').addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -1413,6 +1553,7 @@
     };
 
     renderMembers();
+    requestAnimationFrame(() => moveNavPill('members'));
 
     window.addEventListener('load', () => {
       setTimeout(() => {
