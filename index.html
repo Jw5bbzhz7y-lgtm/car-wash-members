@@ -289,6 +289,11 @@
       <div class="stat clickable" id="debtStat" role="button" tabindex="0" aria-label="查看欠款会员"><span>欠款人数</span><b id="debtCount">0</b></div>
     </div>
     <input id="searchInput" class="search" placeholder="搜索姓名、电话、车牌" />
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+      <button class="gray" style="padding:8px 12px;" onclick="openExportModal()">导出备份</button>
+      <button class="gray" style="padding:8px 12px;" onclick="document.getElementById('restoreFileInput').click()">导入备份恢复</button>
+      <input id="restoreFileInput" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(event)" />
+    </div>
   </header>
 
   <main>
@@ -380,6 +385,34 @@
       <div class="modal-actions">
         <button class="gray" onclick="closeModal()">取消</button>
         <button id="confirmActionBtn">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="exportModal">
+    <div class="modal">
+      <h2>选择导出内容</h2>
+      <div class="field">
+        <label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;color:var(--text);">
+          <input type="radio" name="exportMode" value="membersOnly" checked style="width:auto;margin-top:3px;" />
+          <span>
+            仅导出会员
+            <div class="hint" style="margin-top:4px;">保留姓名、电话、车牌、余额、备注和建档时间；不导出任何流水。导入后不会自动生成初始余额流水，后续充值、扣款从新页面开始记录。</div>
+          </span>
+        </label>
+      </div>
+      <div class="field">
+        <label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;color:var(--text);">
+          <input type="radio" name="exportMode" value="membersAndRecords" style="width:auto;margin-top:3px;" />
+          <span>
+            导出会员和流水
+            <div class="hint" style="margin-top:4px;">导出会员资料、当前余额以及全部历史流水。导入后会完整恢复原流水。</div>
+          </span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="gray" onclick="closeExportModal()">取消</button>
+        <button onclick="confirmExport()">导出</button>
       </div>
     </div>
   </div>
@@ -513,6 +546,110 @@
         handleStorageError(error);
         throw error;
       }
+    }
+
+    function backupStamp() {
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    }
+
+    function openExportModal() {
+      document.getElementById('exportModal').classList.add('show');
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.remove('show');
+    }
+
+    function confirmExport() {
+      const mode = document.querySelector('input[name="exportMode"]:checked')?.value || 'membersOnly';
+      const includeRecords = mode === 'membersAndRecords';
+      const payload = {
+        app: 'car-wash-members',
+        version: 2,
+        exportMode: includeRecords ? 'membersAndRecords' : 'membersOnly',
+        exportedAt: new Date().toISOString(),
+        members,
+        records: includeRecords ? records : []
+      };
+      const filename = includeRecords
+        ? `洗车会员和流水备份_${backupStamp()}.json`
+        : `洗车会员备份_${backupStamp()}.json`;
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      closeExportModal();
+      toast(includeRecords ? '会员和流水已导出' : '会员记录已导出');
+    }
+
+    function isValidBackup(data) {
+      return data &&
+        Array.isArray(data.members) &&
+        Array.isArray(data.records) &&
+        data.app === 'car-wash-members';
+    }
+
+    function importBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        let data;
+        try {
+          data = JSON.parse(String(reader.result || ''));
+        } catch {
+          alert('恢复失败：这个文件不是有效的 JSON 备份。');
+          return;
+        }
+
+        if (!isValidBackup(data)) {
+          alert('恢复失败：备份内容格式不正确，缺少会员或流水数据。');
+          return;
+        }
+
+        const membersOnly = data.exportMode === 'membersOnly' ||
+          (data.version === 2 && data.records.length === 0);
+        const importRecords = membersOnly ? [] : data.records;
+        const ok = confirm(
+          `确定导入这份备份吗？\n\n` +
+          `备份包含 ${data.members.length} 个会员、${importRecords.length} 条流水。\n` +
+          (membersOnly
+            ? `本次只导入会员资料和当前余额，不导入旧流水，也不会自动生成初始余额流水。之后的充值、扣款会在当前页面重新记录。\n`
+            : `本次会同时导入会员资料和全部历史流水。\n`) +
+          `导入后会覆盖当前浏览器里的全部会员和流水，当前数据会被替换。\n\n` +
+          `建议先点“取消”，导出当前备份后再恢复。`
+        );
+        if (!ok) return;
+
+        const previousMembers = members;
+        const previousRecords = records;
+        try {
+          members = data.members;
+          records = importRecords;
+          saveMembers();
+          saveRecords();
+          currentMemberId = null;
+          recordFilterMemberId = null;
+          clearAddForm();
+          document.querySelector('#addView h2').textContent = '新增会员';
+          renderMembers();
+          toast(membersOnly ? '会员已导入，流水从现在开始记录' : '会员和流水已恢复');
+          switchView('members');
+        } catch (error) {
+          members = previousMembers;
+          records = previousRecords;
+          handleStorageError(error);
+        }
+      };
+      reader.onerror = () => alert('读取备份文件失败，请重试。');
+      reader.readAsText(file, 'utf-8');
     }
 
     function uid() {
@@ -781,6 +918,8 @@
       const duplicate = findDuplicateMember({ name, phone, plate });
       if (duplicate) {
         alert(duplicateMessage(duplicate, { name, phone, plate }));
+        clearAddForm();
+        document.getElementById('nameInput').focus();
         return;
       }
 
@@ -1219,6 +1358,9 @@
     document.getElementById('actionModal').addEventListener('click', e => {
       if (e.target.id === 'actionModal') closeModal();
     });
+    document.getElementById('exportModal').addEventListener('click', e => {
+      if (e.target.id === 'exportModal') closeExportModal();
+    });
 
     // 编辑保存时覆盖新增逻辑
     const originalSaveMember = saveMember;
@@ -1242,6 +1384,8 @@
         const duplicate = findDuplicateMember({ name: nextName, phone: nextPhone, plate: nextPlate }, m.id);
         if (duplicate) {
           alert(duplicateMessage(duplicate, { name: nextName, phone: nextPhone, plate: nextPlate }));
+          clearAddForm();
+          document.getElementById('nameInput').focus();
           return;
         }
 
