@@ -319,7 +319,7 @@
         </div>
         <div class="field">
           <label>初始余额（可填 0 或负数）</label>
-          <input id="initialBalanceInput" type="number" step="0.01" value="0" />
+          <input id="initialBalanceInput" type="number" step="0.01" placeholder="不填默认 0" />
         </div>
         <div class="field">
           <label>备注</label>
@@ -790,7 +790,7 @@
       document.getElementById('nameInput').value = '';
       document.getElementById('phoneInput').value = '';
       setPlateFields('');
-      document.getElementById('initialBalanceInput').value = '0';
+      document.getElementById('initialBalanceInput').value = '';
       document.getElementById('noteInput').value = '';
     }
 
