@@ -330,6 +330,97 @@
       box-shadow: inset 0 1px 0 rgba(255,255,255,.82), 0 0 0 3px rgba(37,99,235,.12);
     }
     .form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+    .plate-picker { position: relative; width: 126px; flex: 0 0 126px; }
+    .plate-picker-trigger {
+      width: 100%;
+      height: 44px;
+      padding: 0 28px 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255,255,255,.30);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      text-align: left;
+      box-shadow: var(--glass-highlight);
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      position: relative;
+      cursor: pointer;
+    }
+    .plate-picker-trigger::after {
+      content: '';
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid var(--muted);
+      border-bottom: 2px solid var(--muted);
+      transform: translateY(-70%) rotate(45deg);
+    }
+    .plate-picker-panel {
+      position: absolute;
+      z-index: 80;
+      top: calc(100% + 8px);
+      left: 0;
+      width: 248px;
+      max-height: 310px;
+      display: none;
+      flex-direction: column;
+      padding: 10px;
+      border: 1px solid rgba(255,255,255,.82);
+      border-radius: 18px;
+      background: rgba(248,250,252,.92);
+      box-shadow: 0 22px 48px rgba(15,23,42,.18);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+    }
+    .plate-picker.open .plate-picker-panel { display: flex; }
+    .plate-search {
+      width: 100%;
+      height: 38px;
+      border: 1px solid rgba(203,213,225,.85);
+      border-radius: 12px;
+      background: rgba(255,255,255,.72);
+      padding: 0 12px;
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 8px;
+    }
+    .plate-search:focus { border-color: rgba(37,99,235,.55); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    .plate-options { overflow-y: auto; min-height: 0; }
+    .plate-group-label {
+      position: sticky;
+      top: 0;
+      padding: 7px 8px 4px;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+      background: rgba(248,250,252,.94);
+    }
+    .plate-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: #1e293b;
+      font-size: 14px;
+      font-weight: 650;
+      text-align: left;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .plate-option:hover, .plate-option.selected { background: rgba(37,99,235,.12); color: #1d4ed8; }
+    .plate-option .code { font-weight: 900; }
+    .plate-option .city { color: #64748b; font-weight: 500; }
+    .plate-empty { padding: 16px 8px; color: #64748b; font-size: 13px; text-align: center; }
     .record {
       display: flex;
       justify-content: space-between;
@@ -447,7 +538,7 @@
     <input id="searchInput" class="search" placeholder="搜索姓名、电话、车牌" />
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
       <button class="gray" style="padding:8px 12px;" onclick="openExportModal()">导出备份</button>
-      <button class="gray" style="padding:8px 12px;" onclick="document.getElementById('restoreFileInput').click()">导入备份恢复</button>
+      <button class="gray" style="padding:8px 12px;" onclick="document.getElementById('restoreFileInput').click()">导入备份</button>
       <input id="restoreFileInput" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(event)" />
     </div>
   </header>
@@ -471,11 +562,16 @@
         <div class="field">
           <label>车牌号</label>
           <div style="display:flex;gap:8px;">
-            <select id="platePrefixSelect" style="width:126px;flex:0 0 126px;">
-              <option value="">选择地区</option>
-            </select>
+            <div class="plate-picker" id="platePicker">
+              <button type="button" class="plate-picker-trigger" id="platePickerTrigger">鄂F · 襄阳</button>
+              <div class="plate-picker-panel">
+                <input id="plateSearchInput" class="plate-search" type="search" placeholder="搜索省份、城市或字母" />
+                <div class="plate-options" id="plateOptions"></div>
+              </div>
+            </div>
             <input id="plateSuffixInput" placeholder="后五位，如 12345" maxlength="6" style="flex:1;" />
           </div>
+          <input id="platePrefixSelect" type="hidden" value="鄂F" />
           <input id="plateInput" type="hidden" />
         </div>
         <div class="field">
@@ -995,19 +1091,71 @@
 
     function initPlateSelect() {
       const select = document.getElementById('platePrefixSelect');
-      if (!select || select.dataset.initialized === '1') return;
-      PLATE_REGIONS.forEach(region => {
-        const group = document.createElement('optgroup');
-        group.label = region.group;
-        region.items.forEach(([code, city]) => {
-          const option = document.createElement('option');
-          option.value = code;
-          option.textContent = `${code} · ${city}`;
-          group.appendChild(option);
+      const picker = document.getElementById('platePicker');
+      const optionsBox = document.getElementById('plateOptions');
+      const searchInput = document.getElementById('plateSearchInput');
+      const trigger = document.getElementById('platePickerTrigger');
+      if (!select || !picker || !optionsBox || !searchInput || !trigger) return;
+      if (select.dataset.initialized === '1') {
+        renderPlateOptions(searchInput.value);
+        return;
+      }
+
+      function renderPlateOptions(keyword = '') {
+        const q = String(keyword || '').trim().toLowerCase();
+        const html = PLATE_REGIONS.map(region => {
+          const items = region.items.filter(([code, city]) => {
+            const haystack = `${region.group} ${code} ${city}`.toLowerCase();
+            return !q || haystack.includes(q);
+          });
+          if (!items.length) return '';
+          return `
+            <div class="plate-group-label">${escapeHtml(region.group)}</div>
+            ${items.map(([code, city]) => `
+              <button type="button" class="plate-option ${select.value === code ? 'selected' : ''}" data-code="${escapeHtml(code)}" data-city="${escapeHtml(city)}">
+                <span class="code">${escapeHtml(code)}</span><span class="city">${escapeHtml(city)}</span>
+              </button>
+            `).join('')}
+          `;
+        }).join('');
+        optionsBox.innerHTML = html || '<div class="plate-empty">没有找到匹配地区</div>';
+        optionsBox.querySelectorAll('.plate-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            select.value = btn.dataset.code;
+            trigger.textContent = `${btn.dataset.code} · ${btn.dataset.city}`;
+            syncPlateInput();
+            closePlatePicker();
+          });
         });
-        select.appendChild(group);
+      }
+
+      function openPlatePicker() {
+        picker.classList.add('open');
+        searchInput.value = '';
+        renderPlateOptions('');
+        setTimeout(() => searchInput.focus(), 30);
+      }
+      function closePlatePicker() {
+        picker.classList.remove('open');
+      }
+
+      trigger.addEventListener('click', e => {
+        e.stopPropagation();
+        picker.classList.contains('open') ? closePlatePicker() : openPlatePicker();
       });
+      searchInput.addEventListener('input', () => renderPlateOptions(searchInput.value));
+      searchInput.addEventListener('click', e => e.stopPropagation());
+      document.addEventListener('click', e => {
+        if (!picker.contains(e.target)) closePlatePicker();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closePlatePicker();
+      });
+
+      select.value = '鄂F';
+      trigger.textContent = '鄂F · 襄阳';
       select.dataset.initialized = '1';
+      renderPlateOptions('');
     }
 
     function composePlate() {
@@ -1031,7 +1179,11 @@
       initPlateSelect();
       const { prefix, suffix } = splitPlate(plate);
       const select = document.getElementById('platePrefixSelect');
-      select.value = prefix;
+      const trigger = document.getElementById('platePickerTrigger');
+      const selectedPrefix = prefix || '鄂F';
+      select.value = selectedPrefix;
+      const matched = PLATE_REGIONS.flatMap(r => r.items).find(([code]) => code === selectedPrefix);
+      trigger.textContent = matched ? `${matched[0]} · ${matched[1]}` : selectedPrefix;
       document.getElementById('plateSuffixInput').value = suffix;
       syncPlateInput();
     }
@@ -1134,7 +1286,10 @@
     function clearAddForm() {
       document.getElementById('nameInput').value = '';
       document.getElementById('phoneInput').value = '';
-      setPlateFields('');
+      initPlateSelect();
+      setPlateFields('鄂F');
+      document.getElementById('plateSuffixInput').value = '';
+      syncPlateInput();
       document.getElementById('initialBalanceInput').value = '';
       document.getElementById('noteInput').value = '';
     }
@@ -1433,7 +1588,6 @@
     }
 
     initPlateSelect();
-    document.getElementById('platePrefixSelect').addEventListener('change', syncPlateInput);
     document.getElementById('plateSuffixInput').addEventListener('input', syncPlateInput);
     const memberFormFields = [
       'nameInput',
